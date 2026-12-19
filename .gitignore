@@ -1,0 +1,20 @@
+# Local Python virtualenv & caches
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Sensitive browser SSO/MFA cookies, tokens, and logs
+client/sso_profile/
+client/.uofg_token.tmp
+client/*.log
+*.log
+
+# Personal Clash Verge backups & local overrides
+backup/
+*.local.yaml
+
+# Downloaded installers and third-party OpenConnect binaries (keep our custom script)
+downloads/
+openconnect/*
+!openconnect/vpnc-script-uofg.js
