@@ -1,4 +1,19 @@
-# uofg-vpn-to-clash (Windows Native Edition)
+# uofg-vpn-to-clash · Windows / macOS
+
+## macOS 快速使用
+
+1. 首次安装需有 Clash Verge Rev、Apple 命令行工具和 Homebrew。双击 `安装格大 VPN.command`，把 [Mac 分流配置](uofg-clash-macos.yaml) 导入 Clash Verge 本地订阅，命名为「格大 VPN · Mac」。已经安装过的机器跳过此步。
+2. 双击 `启动格大 VPN.command`，在浏览器完成学校认证，在系统窗口授权创建 utun88。隧道就绪后会自动引导并打开 Clash Verge，按提示切换到「格大 VPN · Mac」（规则模式 + 虚拟网卡 TUN）后，脚本会自动运行 5 项连通性检查。
+3. 如需随时复检 TCP、UDP 和分流，双击 `检查格大 VPN.command`。未选格大时检查脚本用隔离内核验证，失败时会输出具体错误及直连 `utun88` 的诊断信息。
+4. 双击 `断开格大 VPN.command` 时，若检测到 Clash Verge 仍在使用「格大 VPN · Mac」，会先打开 Clash Verge 并等待你切回其他订阅后再自动断开，避免误断网。格大配置没有自动机场回退。重启 Mac 或学校会话过期后需重新启动。
+
+Mac 版由 OpenConnect 接入独立的 utun88，Clash 使用自己的 TUN 接管应用流量。网关、登录、国内、Apple 和局域网直连，格大与其他境外流量走学校。校内 DNS 与 DoH 均经隧道。Mac 配置使用 IPv4，若 Clash 覆写了配置，请检查其全局 IPv6 选项。脚本不修改系统 DNS 或全局默认路由。
+
+默认使用 **DTLS（UDP 443）**，吞吐与并发明显优于纯 TLS（消除 TCP-over-TCP 拥塞）；若所在网络屏蔽 UDP 443 会自动退回 TLS，也可用 `./启动格大\ VPN.command --no-dtls` 手动禁用 DTLS。若网卡长期没有回包，程序会尝试复用登录会话重连。也可在仓库目录运行 `/usr/bin/python3 -IS macos/manage.py reconnect`。登录组与 Windows 保持一致，默认 `Campus_Use`。按[学校使用说明](https://www.gla.ac.uk/myglasgow/it/vpn/)和账号权限选择登录组，校外组可用 `./启动格大\ VPN.command --group Off_Campus_Use`，可访问的范围取决于学校策略。
+
+维护规则时运行 `/usr/bin/python3 -IS macos/render.py` 从 Windows 模板生成 Mac 版本，重新导入本地订阅即可更新。离线测试运行 `/usr/bin/python3 -IS -m unittest discover -s macos/tests`。请勿上传本机的 `.macos-runtime` 或 Clash 私人配置。
+
+## Windows 原生版
 
 **University of Glasgow (UofG) Campus VPN → Clash Verge Rev / Mihomo 节点（纯 Windows 原生 OpenConnect + Wintun，无需 WSL2）**
 
@@ -26,12 +41,27 @@
 
 ```text
 .
-├── setup.bat / setup.ps1          # 一键初始化 .venv 并下载解包 OpenConnect + Wintun
+├── 安装格大 VPN.command           # macOS 编译原生组件并提示导入本地订阅
+├── 启动格大 VPN.command           # macOS 启动 DTLS 隧道并引导切换与自动检查
+├── 检查格大 VPN.command           # macOS 检查 TCP/UDP、分流与直连诊断信息
+├── 断开格大 VPN.command           # macOS 防误断检查并安全关闭 utun88
+├── uofg-clash-macos.yaml          # macOS Clash Verge Rev (Mihomo) 本地配置文件
+├── macos/
+│   ├── build.sh                   # 编译薄封装 native.dylib（调用 libopenconnect）
+│   ├── native.c                   # 非特权 OpenConnect 回调与 IP_BOUND_IF 防回环
+│   ├── adapter.py                 # 短命提权脚本：创建 utun88 与接口限定路由
+│   ├── tunnel.py                  # Python ctypes 桥接与系统浏览器 SSO 启动
+│   ├── health.py                  # 经 utun88 的数据面连通性探测与指数退避
+│   ├── manage.py                  # 会话守护、只读 Clash 状态引导与安全断开
+│   ├── check.py                   # 连通性检查与直连 utun88 诊断
+│   ├── render.py                  # 从 Windows 模板同步生成 uofg-clash-macos.yaml
+│   └── tests/                     # 离线单元测试与按需实网诊断脚本
+├── setup.bat / setup.ps1          # Windows 一键初始化 .venv 并下载解包 OpenConnect + Wintun
 ├── start_uofg_vpn.bat             # Windows 一键启动入口（纯 ASCII + CRLF 防编码报错）
-├── start_uofg_vpn.py              # SSO 登录 + UAC 提权拉起原生 OpenConnect 隧道
-├── uofg-clash-profile.yaml        # Clash Verge Rev (Mihomo) 本地配置文件
+├── start_uofg_vpn.py              # Windows SSO 登录 + UAC 提权拉起原生 OpenConnect 隧道
+├── uofg-clash-profile.yaml        # Windows Clash Verge Rev (Mihomo) 本地配置文件
 ├── openconnect/
-│   └── vpnc-script-uofg.js        # 隔离 Wintun 路由脚本（metric 9999，不改系统默认路由/DNS）
+│   └── vpnc-script-uofg.js        # Windows 隔离 Wintun 路由脚本（metric 9999）
 ├── client/
 │   ├── connect_uofg_vpn.py        # 复用自原仓库的 SAML v2 SSO/MFA 认证模块
 │   └── requirements.txt           # Python 依赖（playwright）

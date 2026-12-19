@@ -18,3 +18,7 @@ backup/
 downloads/
 openconnect/*
 !openconnect/vpnc-script-uofg.js
+
+# Local Mac builds and private state. Never publish installed Clash settings.
+.macos-runtime/
+.DS_Store

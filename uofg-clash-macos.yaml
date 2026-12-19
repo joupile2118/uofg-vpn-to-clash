@@ -1,0 +1,195 @@
+# 格拉斯哥大学 · Mac 原生分流，使用前请运行「启动格大 VPN.command」。
+# 此文件由 macos/render.py 根据 Windows 版生成，不含订阅凭据。
+mixed-port: 7897
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+unified-delay: true
+
+profile:
+  store-selected: true
+
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-dst-address:
+    - 127.0.0.0/8
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - fe80::/10
+    - geoip:cn
+
+proxies:
+  # 只从学校独立的 utun88 发送。由 Clash Verge 自身的 TUN 接收应用流量。
+  - name: "格大校园VPN"
+    type: direct
+    interface-name: utun88
+    udp: true
+    ip-version: ipv4
+
+proxy-groups:
+  - name: "格大代理"
+    type: select
+    proxies:
+      - 格大校园VPN
+      - DIRECT
+
+dns:
+  enable: true
+  ipv6: false
+  prefer-h3: false
+  listen: 127.0.0.1:5335
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  use-hosts: false
+  use-system-hosts: false
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "*.arpa"
+    - "+.pool.ntp.org"
+    - "ntp.*.com"
+    - "time.*.com"
+    - "time.apple.com"
+    - "time.asia.apple.com"
+    - "time.windows.com"
+    - "ntp.aliyun.com"
+    - "ntp.ntsc.ac.cn"
+    - "*.msftncsi.com"
+    - "*.msftconnecttest.com"
+    - "localhost.ptlogin2.qq.com"
+    # 防回环：格大 VPN 网关与微软 SSO 登录域名必须返回真实 IP
+    - "gucsasa1.cent.gla.ac.uk"
+    - "login.microsoftonline.com"
+    - "login.microsoft.com"
+    - "+.microsoftonline.com"
+    - "+.microsoftonline-p.com"
+    - "+.msftidentity.com"
+    - "+.msidentity.com"
+    - "+.msauth.net"
+    - "+.msftauth.net"
+    # 局域网、国内、苹果直连域名返回真实 IP
+    - "geosite:private"
+    - "geosite:cn"
+    - "geosite:apple"
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:
+    # 校内 DNS 与两条 DoH 并行，减少长距离连接首次解析的等待。
+    - "130.209.4.16#格大校园VPN"
+    - "https://1.1.1.1/dns-query#格大代理"
+    - "https://8.8.8.8/dns-query#格大代理"
+  nameserver-policy:
+    # 防回环：格大 VPN 网关、微软 SSO、NTP 必须走国内直连 DNS
+    "gucsasa1.cent.gla.ac.uk":
+      - 223.5.5.5
+      - 119.29.29.29
+    "login.microsoftonline.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "login.microsoft.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.microsoftonline.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.microsoftonline-p.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.msftidentity.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.msidentity.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.msauth.net":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.msftauth.net":
+      - 223.5.5.5
+      - 119.29.29.29
+    "+.pool.ntp.org":
+      - 223.5.5.5
+      - 119.29.29.29
+    "ntp.aliyun.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "ntp.ntsc.ac.cn":
+      - 223.5.5.5
+      - 119.29.29.29
+    "time.apple.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    "time.windows.com":
+      - 223.5.5.5
+      - 119.29.29.29
+    # 格大校内域名走校内 DNS（原生 utun 支持 UDP/TCP）+ DoH 兜底
+    "+.gla.ac.uk":
+      - "130.209.4.16#格大校园VPN"
+      - "tcp://130.209.4.16#格大校园VPN"
+      - "https://1.1.1.1/dns-query#格大代理"
+    # 国内、内网与苹果域名走国内 DNS，确保直连命中最近 CDN
+    "geosite:private,cn,apple":
+      - 223.5.5.5
+      - 119.29.29.29
+
+rules:
+  # 1. 最高优先级防回环：格大 VPN 网关 + 微软 SAML SSO + NTP 必须直连
+  - DOMAIN,gucsasa1.cent.gla.ac.uk,DIRECT
+  - IP-CIDR,130.209.15.122/32,DIRECT,no-resolve
+  - DOMAIN,login.microsoftonline.com,DIRECT
+  - DOMAIN,login.microsoft.com,DIRECT
+  - DOMAIN-SUFFIX,microsoftonline.com,DIRECT
+  - DOMAIN-SUFFIX,microsoftonline-p.com,DIRECT
+  - DOMAIN-SUFFIX,msftidentity.com,DIRECT
+  - DOMAIN-SUFFIX,msidentity.com,DIRECT
+  - DOMAIN-SUFFIX,msauth.net,DIRECT
+  - DOMAIN-SUFFIX,msftauth.net,DIRECT
+  - DOMAIN-SUFFIX,pool.ntp.org,DIRECT
+  - DOMAIN,ntp.aliyun.com,DIRECT
+  - DOMAIN,ntp.ntsc.ac.cn,DIRECT
+  - DOMAIN,time.apple.com,DIRECT
+  - DOMAIN,time.windows.com,DIRECT
+
+  # 2. 局域网 / 私有地址直连
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - IP-CIDR,224.0.0.0/4,DIRECT,no-resolve
+  - IP-CIDR6,fe80::/10,DIRECT,no-resolve
+  - IP-CIDR,169.254.0.0/16,DIRECT,no-resolve
+  - IP-CIDR6,::1/128,DIRECT,no-resolve
+  - IP-CIDR6,fc00::/7,DIRECT,no-resolve
+  - GEOSITE,private,DIRECT
+
+  # 3. 格大校内网走格大代理（必须在 gucsasa1.cent.gla.ac.uk DIRECT 之后）
+  - DOMAIN-SUFFIX,gla.ac.uk,格大代理
+
+  # 4. 苹果流量全部直连（Apple 域名 + 17.0.0.0/8 全段 IP）
+  - GEOSITE,apple,DIRECT
+  - IP-CIDR,17.0.0.0/8,DIRECT,no-resolve
+
+  # 5. 国内流量全部直连（国内域名 + 国内 IP）
+  - GEOSITE,cn,DIRECT
+  - GEOIP,CN,DIRECT
+
+  # 6. 其余国外所有流量全部走格拉斯哥代理
+  - MATCH,格大代理
